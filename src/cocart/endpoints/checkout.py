@@ -84,8 +84,8 @@ class Checkout:
         just before placing the order.
 
         Args:
-            params: Optional ``currency`` (prices in this currency, on a
-                multi-currency store), ``formatted`` (amounts formatted for
+            params: Optional ``currency`` (the store's own, or another one a
+                plugin on the store adds), ``formatted`` (amounts formatted for
                 display instead of minor units) and ``thumb`` (``False`` leaves
                 each item's ``featured_image`` empty).
         """

@@ -294,6 +294,51 @@ class Account(Endpoint):
         """Undo :meth:`resubscribe`: restore the cart as it was before."""
         return self._raw("DELETE", self._raw_path(f"subscriptions/{subscription_id}/resubscribe"))
 
+    # --- Saved payment methods (CoCart Plus) ---
+
+    def get_payment_methods(self) -> Response:
+        """The customer's saved payment methods, for every gateway, as a list
+        (``to_dict()`` returns it).
+        """
+        return self._get_raw("payment-methods")
+
+    def add_payment_method(self, data: Dict[str, Any]) -> CheckoutResult:
+        """Save a payment method to the customer's account without an order.
+
+        The gateway must support it (``supports.add_payment_method`` in
+        ``checkout().get_payment_methods()``). Returns a
+        :class:`CheckoutResult`, read as at checkout: ``is_complete()`` once
+        saved (``payment_method_added``, with ``payment_method_id``); on
+        ``needs_confirmation()``, confirm ``client_secret`` with the gateway's
+        SDK and call again with the same input; on ``needs_redirect()``, send
+        the customer to ``redirect_url``, and call again with the same input
+        when they come back. A declined card is a failed result, not an
+        exception. Adding another too soon is ``429 cocart_rate_limit_exceeded``.
+
+        Args:
+            data: ``payment_method`` (gateway ID, e.g. ``stripe``),
+                ``payment_data`` (the same as at checkout, e.g.
+                ``{"wc-stripe-payment-method": "pm_…"}``), and optionally
+                ``is_default``.
+        """
+        body = dict(data)
+        if isinstance(body.get("payment_data"), (dict, list)):
+            body["payment_data"] = to_payment_data_pairs(body["payment_data"])
+        return CheckoutResult.from_response(self._post_raw("payment-methods", body))
+
+    def delete_payment_method(self, payment_method_id: int) -> Response:
+        """Delete a saved payment method. Returns it as it was, with
+        ``payment_method_deleted`` in ``result``. One a subscription still
+        needs is ``409 cocart_payment_method_cannot_be_deleted``.
+        """
+        return self._raw("DELETE", self._raw_path(f"payment-methods/{payment_method_id}"))
+
+    def set_default_payment_method(self, payment_method_id: int) -> Response:
+        """Make a saved payment method the customer's default. Returns it, with
+        ``default_payment_method_set`` in ``result``.
+        """
+        return self._post_raw(f"payment-methods/{payment_method_id}/default")
+
     # --- Order withdrawal (CoCart Plus) ---
 
     def request_order_withdrawal(self, data: Dict[str, Any]) -> Response:

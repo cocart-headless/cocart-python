@@ -58,7 +58,7 @@ class QueueAdapter:
         if answer == 409:
             return HttpResponse(409, {}, json.dumps(PAYMENT_IN_PROGRESS))
         if answer >= 400:
-            return HttpResponse(answer, {}, '{"code": "cocart_cant_checkout_empty_cart", "message": "Cannot checkout with empty cart.", "data": {"status": 400}}')
+            return HttpResponse(answer, {}, '{"code": "cocart_cart_empty", "message": "Cannot checkout with empty cart.", "data": {"status": 400}}')
         return HttpResponse(answer, {}, json.dumps(ORDER_PLACED))
 
 
@@ -117,7 +117,7 @@ def test_an_error_the_store_answered_with_is_kept() -> None:
         client(adapter).checkout().place_order(ORDER)
 
     assert not isinstance(caught.value, CheckoutOutcomeUnknownException)
-    assert caught.value.error_code == "cocart_cant_checkout_empty_cart"
+    assert caught.value.error_code == "cocart_cart_empty"
 
 
 def test_another_request_taking_payment_says_the_outcome_is_unknown() -> None:

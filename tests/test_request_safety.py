@@ -24,13 +24,13 @@ class TestErrorMessages:
             consumer_secret="cs_live_secret",
         )
         client._http_adapter = mock_adapter  # type: ignore[assignment]
-        mock_adapter.queue(400, body='{"code": "cocart_coupon_invalid", "message": "Coupon is not valid.", "data": {"status": 400}}')
+        mock_adapter.queue(400, body='{"code": "cocart_invalid_coupon", "message": "Coupon is not valid.", "data": {"status": 400}}')
 
         with pytest.raises(CoCartException) as exc_info:
             client.cart().apply_coupon("nope")
 
         message = str(exc_info.value)
-        assert message == "POST /cocart/v2/cart/apply-coupon: Coupon is not valid. [cocart_coupon_invalid]"
+        assert message == "POST /cocart/v2/cart/apply-coupon: Coupon is not valid. [cocart_invalid_coupon]"
         assert "store.com" not in message
         for secret in SECRETS:
             assert secret not in message

@@ -64,7 +64,7 @@ def _call(client: CoCart, call: Dict[str, Any]) -> Any:
 
 
 def test_every_fixture_runs() -> None:
-    assert len(FIXTURES) == 53
+    assert len(FIXTURES) == 63
 
 
 @pytest.mark.parametrize("path", FIXTURES, ids=[p.stem for p in FIXTURES])

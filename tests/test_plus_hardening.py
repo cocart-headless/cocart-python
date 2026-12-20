@@ -34,7 +34,7 @@ def delays(monkeypatch: pytest.MonkeyPatch) -> List[float]:
 
 def test_waits_as_long_as_ratelimit_retry_after_says_before_retrying_a_429(delays: List[float]) -> None:
     adapter = MockHttpAdapter()
-    reply(adapter, 429, {"code": "cocart_rate_limited", "message": "Slow down"}, {"RateLimit-Retry-After": "7"})
+    reply(adapter, 429, {"code": "cocart_rate_limit_exceeded", "message": "Slow down"}, {"RateLimit-Retry-After": "7"})
     reply(adapter, 200, {"items": []})
 
     make_client(adapter, max_retries=1).cart().get()
@@ -161,7 +161,7 @@ def test_request_raw_error_names_its_route_and_emits_an_error_event() -> None:
 
 def test_request_raw_is_never_sent_again(delays: List[float]) -> None:
     adapter = MockHttpAdapter()
-    reply(adapter, 429, {"code": "cocart_rate_limited", "message": "Slow down"}, {"RateLimit-Retry-After": "1"})
+    reply(adapter, 429, {"code": "cocart_rate_limit_exceeded", "message": "Slow down"}, {"RateLimit-Retry-After": "1"})
     client = make_client(adapter, max_retries=3)
 
     with pytest.raises(CoCartException):

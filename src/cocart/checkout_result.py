@@ -51,22 +51,26 @@ class CheckoutResult:
     """The outcome of a call that takes payment (CoCart Plus 2.0).
 
     Placing an order, paying for an unpaid order, returning from an off-site
-    step, or changing a subscription's payment method. Read from the
-    response's ``result``. A declined card is a result (:meth:`is_failed`),
+    step, changing a subscription's payment method, or saving a payment method
+    to the customer's account. Read from the response's ``result``. A declined card is a result (:meth:`is_failed`),
     not an exception; exceptions are kept for requests the store refuses
     before it tries to take payment.
 
     Attributes:
         code: ``result.code``: ``order_placed`` (paid, nothing to pay, or held
             for review or offline payment), ``action_required``,
-            ``payment_pending``, ``payment_failed``, or
-            ``payment_method_changed`` for a subscription. Open-ended, so a
-            value a store or gateway adds comes through as it is.
-        object: The document returned: ``order``, or ``subscription`` after a
-            subscription's payment method change.
+            ``payment_pending``, ``payment_failed``,
+            ``payment_method_changed`` for a subscription, or
+            ``payment_method_added`` for a saved payment method. Open-ended, so
+            a value a store or gateway adds comes through as it is.
+        object: The document returned: ``order``, ``subscription`` after a
+            subscription's payment method change, or ``saved_payment_method``
+            after adding one.
         order_id, order_key, order_number, order_status: The order (``id``,
             ``key``, ``number``, ``status.code``), when the document is an order.
         subscription_id: The subscription's ID, when the document is a subscription.
+        payment_method_id: The saved payment method's ID, when the document is
+            one. ``None`` until it is saved.
         redirect_url: Where to send the customer: the off-site step when
             :meth:`needs_redirect`, otherwise the page to show once the payment
             is done. Only ever an https or http address.
@@ -82,7 +86,8 @@ class CheckoutResult:
             message, for logging.
         action_type, action_data: What the customer must do, as the gateway
             integration names it (e.g. ``stripe_confirm_payment``), and what it needs.
-        response: The raw response: the order, or the subscription.
+        response: The raw response: the order, the subscription, or the saved
+            payment method.
     """
 
     def __init__(
@@ -96,6 +101,7 @@ class CheckoutResult:
         order_number: Optional[str] = None,
         order_status: Optional[str] = None,
         subscription_id: Optional[int] = None,
+        payment_method_id: Optional[int] = None,
         redirect_url: Optional[str] = None,
         client_secret: Optional[str] = None,
         intent_type: Optional[str] = None,
@@ -114,6 +120,7 @@ class CheckoutResult:
         self.order_number = order_number
         self.order_status = order_status
         self.subscription_id = subscription_id
+        self.payment_method_id = payment_method_id
         self.redirect_url = redirect_url
         self.client_secret = client_secret
         self.intent_type = intent_type
@@ -132,14 +139,18 @@ class CheckoutResult:
         return (
             f"CheckoutResult(code={self.code!r}, object={self.object!r}, order_id={self.order_id!r}, "
             f"order_number={self.order_number!r}, order_status={self.order_status!r}, "
-            f"subscription_id={self.subscription_id!r}, action_type={self.action_type!r}, "
-            f"error_code={self.error_code!r})"
+            f"subscription_id={self.subscription_id!r}, payment_method_id={self.payment_method_id!r}, "
+            f"action_type={self.action_type!r}, error_code={self.error_code!r})"
         )
 
     def is_complete(self) -> bool:
         """Paid, nothing to pay, or held for review or offline payment: the
-        order is placed (or the subscription's payment method changed)."""
-        return self.code in ("order_placed", "payment_method_changed") and self.action_type is None
+        order is placed (or the subscription's payment method changed, or the
+        payment method was saved)."""
+        return (
+            self.code in ("order_placed", "payment_method_changed", "payment_method_added")
+            and self.action_type is None
+        )
 
     def is_awaiting_payment(self) -> bool:
         """The order is placed but not paid yet: the customer pays outside the checkout.
@@ -188,7 +199,7 @@ class CheckoutResult:
         action_data = _dict((action or {}).get("data"))
         error = _dict(result.get("error")) or {}
         obj = _text(data.get("object"))
-        is_order = obj != "subscription"
+        is_order = obj not in ("subscription", "saved_payment_method")
         code = _text(result.get("code")) or "payment_failed"
         status = _dict(data.get("status")) or {}
         number = data.get("number")
@@ -209,7 +220,8 @@ class CheckoutResult:
             order_key=_text(data.get("key")) if is_order else None,
             order_number=order_number if is_order else None,
             order_status=_text(status.get("code")) if is_order else None,
-            subscription_id=None if is_order else _integer(data.get("id")),
+            subscription_id=_integer(data.get("id")) if obj == "subscription" else None,
+            payment_method_id=_integer(data.get("id")) if obj == "saved_payment_method" else None,
             redirect_url=redirect_url,
             client_secret=_text((action_data or {}).get("client_secret")),
             intent_type=_text((action_data or {}).get("intent_type")),
