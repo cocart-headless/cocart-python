@@ -205,7 +205,9 @@ class TestCartShapes:
         assert Response(200, {}, '{"items": []}').get_notices() == {}
 
     def test_extensions(self) -> None:
-        recurring = {"abc": {"totals": {"period": "/ month", "subtotal": "1000", "total": "1000"}}}
+        recurring = [
+            {"key": "1_month", "item_key": "abc", "totals": {"period": "/ month", "subtotal": "1000", "total": "1000"}}
+        ]
         r = Response(200, {}, json.dumps({"extensions": {"recurring_totals": recurring}}))
         assert r.get_extensions()["recurring_totals"] == recurring
         assert Response(200, {}, '{"extensions": []}').get_extensions() == {}
